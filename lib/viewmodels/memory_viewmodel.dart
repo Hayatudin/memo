@@ -61,6 +61,15 @@ class MemoryViewModel extends ChangeNotifier {
     }
   }
 
+  Future<void> updateItem(String id, MemoryItem item) async {
+    try {
+      await _apiService.updateMemory(id, item);
+      await loadItems(); // Refresh the list
+    } catch (e) {
+      print("Error updating item: $e");
+    }
+  }
+
   Future<void> deleteItem(String id) async {
     try {
       await _apiService.deleteMemory(id);

@@ -120,6 +120,36 @@ class ApiService {
     }
   }
 
+  Future<void> updateMemory(String id, MemoryItem item) async {
+    await _ensureAuth();
+    
+    String? finalImageUrl = item.imageUrl;
+    if (finalImageUrl != null && !finalImageUrl.startsWith('http')) {
+      final cloudUrl = await _uploadImage(finalImageUrl);
+      if (cloudUrl != null) {
+        finalImageUrl = cloudUrl;
+      }
+    }
+
+    final payload = {
+      'title': item.title,
+      'extractedText': item.extractedText,
+      'url': item.url,
+      'imageUrl': finalImageUrl,
+      'category': item.category,
+    };
+
+    try {
+      await http.patch(
+        Uri.parse('$baseUrl/memories/$id'),
+        headers: _headers,
+        body: jsonEncode(payload),
+      );
+    } catch (e) {
+      print('Update memory error: $e');
+    }
+  }
+
   Future<void> deleteMemory(String id) async {
     await _ensureAuth();
     try {

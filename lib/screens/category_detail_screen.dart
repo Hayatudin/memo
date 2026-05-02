@@ -8,6 +8,8 @@ import 'package:intl/intl.dart';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'processing_screen.dart';
+import '../services/api_service.dart';
+import '../utils/memory_actions.dart';
 
 class CategoryDetailScreen extends StatefulWidget {
   final String categoryName;
@@ -33,59 +35,6 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   
   // Type filter: 'All', 'Text', 'Link', 'Image'
   String _selectedTypeFilter = 'All';
-
-  void _showImagePickerOptions(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) => Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: AppTheme.isDarkMode(context) ? const Color(0xFF1C1C1E) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Add Image', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-            const SizedBox(height: 24),
-            _buildSheetAction(
-              icon: Icons.photo_library_rounded,
-              title: 'Gallery',
-              subtitle: 'Choose from your photos',
-              onTap: () => _pickImage(context, sheetCtx, ImageSource.gallery),
-            ),
-            const SizedBox(height: 12),
-            _buildSheetAction(
-              icon: Icons.camera_alt_rounded,
-              title: 'Camera',
-              subtitle: 'Take a new photo',
-              onTap: () => _pickImage(context, sheetCtx, ImageSource.camera),
-            ),
-            const SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickImage(BuildContext parentContext, BuildContext sheetContext, ImageSource source) async {
-    Navigator.pop(sheetContext);
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source);
-
-    if (image != null && parentContext.mounted) {
-      Navigator.push(
-        parentContext,
-        MaterialPageRoute(
-          builder: (context) => ProcessingScreen(
-            imageFile: File(image.path),
-            initialCategory: widget.categoryName,
-          ),
-        ),
-      );
-    }
-  }
 
   @override
   void dispose() {
@@ -138,8 +87,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
 
           return CustomScrollView(
             physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics()),
-        slivers: [
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: [
           // ═══ APP BAR ═══
           SliverAppBar(
             backgroundColor: dark ? Colors.black : AppTheme.lightBg,
@@ -360,7 +310,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
       floatingActionButton: GestureDetector(
         onTap: () {
           HapticFeedback.mediumImpact();
-          _showAddItemSheet();
+          MemoryActions.showAddBottomSheet(context);
         },
         child: Container(
           width: 56,
@@ -377,405 +327,6 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
             ],
           ),
           child: const Icon(Icons.add_rounded, color: Colors.black, size: 28),
-        ),
-      ),
-    );
-  }
-
-  // ─── Add Item Type Selector Sheet ────────────────────────────────
-  void _showAddItemSheet() {
-    final dark = AppTheme.isDarkMode(context);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheetCtx) {
-        return Container(
-          decoration: BoxDecoration(
-            color: dark ? const Color(0xFF1A1A1F) : AppTheme.lightBg,
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: AppTheme.border(context)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 24),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Text(
-                'Add to ${widget.categoryName}',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                  color: AppTheme.tp(context),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Choose the type of memory to save',
-                style: TextStyle(
-                    fontSize: 14, color: AppTheme.ts(context)),
-              ),
-              const SizedBox(height: 28),
-              _buildSheetAction(
-                icon: Icons.text_fields_rounded,
-                title: 'Text',
-                subtitle: 'Write a note, thought, or idea',
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _showTextInputSheet();
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildSheetAction(
-                icon: Icons.link_rounded,
-                title: 'Link',
-                subtitle: 'Save a URL or web link',
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _showLinkInputSheet();
-                },
-              ),
-              const SizedBox(height: 12),
-              _buildSheetAction(
-                icon: Icons.image_rounded,
-                title: 'Image',
-                subtitle: 'Save an image memory',
-                onTap: () {
-                  Navigator.pop(sheetCtx);
-                  _showImagePickerOptions(context);
-                },
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(sheetCtx),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(
-                        color: Colors.redAccent,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              SizedBox(
-                  height: MediaQuery.of(sheetCtx).padding.bottom + 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ─── Text Input Sheet ────────────────────────────────────────────
-  void _showTextInputSheet() {
-    final titleC = TextEditingController();
-    final contentC = TextEditingController();
-
-    final dark = AppTheme.isDarkMode(context);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheetCtx) {
-        return Padding(
-          padding: EdgeInsets.only(
-              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
-          child: Container(
-            decoration: BoxDecoration(
-              color: dark ? const Color(0xFF1A1A1F) : AppTheme.lightBg,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border.all(color: AppTheme.border(context)),
-            ),
-            padding:
-                const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Text(
-                  'Add Text Memory',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: AppTheme.tp(context),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                _buildTextField(titleC, 'Title'),
-                const SizedBox(height: 14),
-                _buildTextField(contentC, 'Content',
-                    maxLines: 5, minLines: 3),
-                const SizedBox(height: 24),
-                _buildSaveButton('Save Memory', () async {
-                  final title = titleC.text.trim();
-                  final content = contentC.text.trim();
-                  if (title.isEmpty && content.isEmpty) return;
-                  Navigator.pop(sheetCtx);
-                  
-                  await Provider.of<MemoryViewModel>(context, listen: false)
-                      .saveTextMemory(title, content, category: widget.categoryName);
-                      
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
-                        backgroundColor: Color(0xFF222225),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                }),
-                SizedBox(
-                    height: MediaQuery.of(sheetCtx).padding.bottom + 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ─── Link Input Sheet ────────────────────────────────────────────
-  void _showLinkInputSheet() {
-    final urlC = TextEditingController();
-    final noteC = TextEditingController();
-
-    final dark = AppTheme.isDarkMode(context);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (sheetCtx) {
-        return Padding(
-          padding: EdgeInsets.only(
-              bottom: MediaQuery.of(sheetCtx).viewInsets.bottom),
-          child: Container(
-            decoration: BoxDecoration(
-              color: dark ? const Color(0xFF1A1A1F) : AppTheme.lightBg,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border.all(color: AppTheme.border(context)),
-            ),
-            padding:
-                const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Text(
-                  'Add Link',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: AppTheme.tp(context),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: urlC,
-                  style:
-                      TextStyle(color: AppTheme.tp(context), fontSize: 15),
-                  keyboardType: TextInputType.url,
-                  decoration: InputDecoration(
-                    labelText: 'URL',
-                    hintText: 'https://',
-                    hintStyle:
-                        TextStyle(color: AppTheme.tt(context)),
-                    labelStyle: TextStyle(
-                        color: AppTheme.ts(context), fontSize: 14),
-                    filled: true,
-                    fillColor: dark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04),
-                    prefixIcon: Icon(Icons.link_rounded,
-                        color: AppTheme.tt(context), size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                          color: AppTheme.neonGreen, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                _buildTextField(noteC, 'Note (optional)',
-                    maxLines: 3, minLines: 2),
-                const SizedBox(height: 24),
-                _buildSaveButton('Save Link', () async {
-                  final url = urlC.text.trim();
-                  if (url.isEmpty) return;
-                  Navigator.pop(sheetCtx);
-                  
-                  await Provider.of<MemoryViewModel>(context, listen: false)
-                      .saveLinkMemory(url, noteC.text.trim(), category: widget.categoryName);
-                      
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
-                        backgroundColor: Color(0xFF222225),
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                }),
-                SizedBox(
-                    height: MediaQuery.of(sheetCtx).padding.bottom + 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ─── Helpers ─────────────────────────────────────────────────────
-
-  Widget _buildTextField(TextEditingController ctrl, String label,
-      {int maxLines = 1, int minLines = 1}) {
-    final dark = AppTheme.isDarkMode(context);
-    return TextField(
-      controller: ctrl,
-      style: TextStyle(color: AppTheme.tp(context), fontSize: 15),
-      textCapitalization: TextCapitalization.sentences,
-      maxLines: maxLines,
-      minLines: minLines,
-      decoration: InputDecoration(
-        labelText: label,
-        alignLabelWithHint: maxLines > 1,
-        labelStyle:
-            TextStyle(color: AppTheme.ts(context), fontSize: 14),
-        filled: true,
-        fillColor: dark ? Colors.white.withOpacity(0.06) : Colors.black.withOpacity(0.04),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(color: AppTheme.neonGreen, width: 1.5),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSaveButton(String label, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: AppTheme.neonGreen,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Colors.black),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSheetAction({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    final dark = AppTheme.isDarkMode(context);
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: dark ? Colors.white.withOpacity(0.04) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.border(context)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppTheme.neonGreen.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: AppTheme.neonGreen, size: 24),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 16,
-                          color: AppTheme.tp(context))),
-                  const SizedBox(height: 2),
-                  Text(subtitle,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.ts(context))),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded,
-                color: AppTheme.tt(context), size: 22),
-          ],
         ),
       ),
     );
@@ -911,6 +462,52 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                           ),
                         ),
                       ),
+                      Theme(
+                        data: Theme.of(context).copyWith(
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                        ),
+                        child: PopupMenuButton<String>(
+                          icon: Icon(Icons.more_vert_rounded, color: AppTheme.tt(context), size: 20),
+                          color: dark ? const Color(0xFF1E1E22) : Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          padding: EdgeInsets.zero,
+                          elevation: 8,
+                          onSelected: (value) {
+                            if (value == 'delete') {
+                              context.read<MemoryViewModel>().deleteItem(item.id!);
+                            } else if (value == 'edit') {
+                              if (item.url != null) {
+                                MemoryActions.showLinkInputSheet(context, existingItem: item);
+                              } else {
+                                MemoryActions.showTextInputSheet(context, existingItem: item);
+                              }
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.edit_rounded, size: 18, color: AppTheme.tp(context)),
+                                  const SizedBox(width: 8),
+                                  Text('Edit', style: TextStyle(color: AppTheme.tp(context))),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.delete_rounded, size: 18, color: Colors.redAccent),
+                                  const SizedBox(width: 8),
+                                  const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                   if (displaySubtitle.isNotEmpty) ...[
@@ -979,23 +576,37 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 child: SizedBox(
                   width: 80,
                   height: 80,
-                  child: item.imageUrl!.startsWith('http')
-                    ? Image.network(
-                        item.imageUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: AppTheme.iconBg(context),
-                          child: Icon(Icons.broken_image_rounded, color: AppTheme.ts(context), size: 20),
-                        ),
-                      )
-                    : Image.file(
-                        File(item.imageUrl!),
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: AppTheme.iconBg(context),
-                          child: Icon(Icons.broken_image_rounded, color: AppTheme.ts(context), size: 20),
-                        ),
-                      ),
+                  child: Builder(
+                    builder: (context) {
+                      String finalUrl = item.imageUrl!;
+                      if (finalUrl.startsWith('/uploads')) {
+                        finalUrl = '${ApiService.baseUrl}$finalUrl';
+                      }
+                      if (finalUrl.contains('localhost')) {
+                        finalUrl = finalUrl.replaceAll('localhost', '10.0.2.2');
+                      }
+                      
+                      if (finalUrl.startsWith('http')) {
+                        return Image.network(
+                          finalUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            color: AppTheme.iconBg(context),
+                            child: Icon(Icons.broken_image_rounded, color: AppTheme.ts(context), size: 20),
+                          ),
+                        );
+                      } else {
+                        return Image.file(
+                          File(finalUrl),
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            color: AppTheme.iconBg(context),
+                            child: Icon(Icons.broken_image_rounded, color: AppTheme.ts(context), size: 20),
+                          ),
+                        );
+                      }
+                    },
+                  ),
                 ),
               ),
             ],

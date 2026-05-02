@@ -11,570 +11,15 @@ import '../widgets/animations.dart';
 import '../viewmodels/memory_viewmodel.dart';
 import 'processing_screen.dart';
 import 'ai_chat_screen.dart';
+import '../widgets/memory_graph.dart';
+import '../widgets/memory_score_card.dart';
+import '../models/memory_item.dart';
+import '../services/api_service.dart';
+import '../utils/memory_actions.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
-
-  // ─── Bottom Sheet: Add Memory (Type Selector) ─────────────────────
-  void _showAddBottomSheet(BuildContext parentContext) {
-    HapticFeedback.mediumImpact();
-    showModalBottomSheet(
-      context: parentContext,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) {
-        final dark = AppTheme.isDarkMode(parentContext);
-        return Container(
-          decoration: BoxDecoration(
-            color: dark ? const Color(0xFF1A1A1F) : AppTheme.lightSurface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: AppTheme.border(parentContext)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 24),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Text(
-                'Add Memory',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                  color: AppTheme.tp(parentContext),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Choose the type of memory to save',
-                style: TextStyle(fontSize: 14, color: AppTheme.ts(parentContext)),
-              ),
-              const SizedBox(height: 28),
-              // ── Text option ──
-              _buildBottomSheetAction(
-                sheetContext,
-                icon: Icons.text_fields_rounded,
-                title: 'Text',
-                subtitle: 'Write a note, thought, or idea',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showTextInputSheet(parentContext);
-                },
-              ),
-              const SizedBox(height: 12),
-              // ── Link option ──
-              _buildBottomSheetAction(
-                sheetContext,
-                icon: Icons.link_rounded,
-                title: 'Link',
-                subtitle: 'Save a URL or web link',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showLinkInputSheet(parentContext);
-                },
-              ),
-              const SizedBox(height: 12),
-              // ── Image option ──
-              _buildBottomSheetAction(
-                sheetContext,
-                icon: Icons.image_rounded,
-                title: 'Image',
-                subtitle: 'Take a photo or upload from gallery',
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showImagePickerSheet(parentContext);
-                },
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(sheetContext),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(color: Colors.redAccent, fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              SizedBox(height: MediaQuery.of(sheetContext).padding.bottom + 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ─── Image Picker Sub-Sheet ──────────────────────────────────────
-  void _showImagePickerSheet(BuildContext parentContext) {
-    showModalBottomSheet(
-      context: parentContext,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) {
-        final dark = AppTheme.isDarkMode(parentContext);
-        return Container(
-          decoration: BoxDecoration(
-            color: dark ? const Color(0xFF1A1A1F) : AppTheme.lightSurface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: AppTheme.border(parentContext)),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 24),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Text(
-                'Add Image',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                  color: AppTheme.tp(parentContext),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Capture or choose a photo',
-                style: TextStyle(fontSize: 14, color: AppTheme.ts(parentContext)),
-              ),
-              const SizedBox(height: 28),
-              _buildBottomSheetAction(
-                sheetContext,
-                icon: Icons.camera_alt_rounded,
-                title: 'Take a Photo',
-                subtitle: 'Use your camera to snap a memory',
-                onTap: () => _pickImage(parentContext, sheetContext, ImageSource.camera),
-              ),
-              const SizedBox(height: 12),
-              _buildBottomSheetAction(
-                sheetContext,
-                icon: Icons.photo_library_rounded,
-                title: 'Upload from Gallery',
-                subtitle: 'Choose an existing photo',
-                onTap: () => _pickImage(parentContext, sheetContext, ImageSource.gallery),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(sheetContext),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: const Text(
-                    'Cancel',
-                    style: TextStyle(color: Colors.redAccent, fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              SizedBox(height: MediaQuery.of(sheetContext).padding.bottom + 8),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  // ─── Text Input Sheet ────────────────────────────────────────────
-  void _showTextInputSheet(BuildContext parentContext) {
-    final titleController = TextEditingController();
-    final contentController = TextEditingController();
-
-    showModalBottomSheet(
-      context: parentContext,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) {
-        final dark = AppTheme.isDarkMode(parentContext);
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: dark ? const Color(0xFF1A1A1F) : AppTheme.lightSurface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border.all(color: AppTheme.border(parentContext)),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Text(
-                  'Add Text Memory',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: AppTheme.tp(parentContext),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: titleController,
-                  style: TextStyle(color: AppTheme.tp(parentContext), fontSize: 15),
-                  textCapitalization: TextCapitalization.sentences,
-                  decoration: InputDecoration(
-                    labelText: 'Title',
-                    labelStyle: TextStyle(color: AppTheme.ts(parentContext), fontSize: 14),
-                    filled: true,
-                    fillColor: AppTheme.iconBg(parentContext),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.neonGreen, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: contentController,
-                  style: TextStyle(color: AppTheme.tp(parentContext), fontSize: 15),
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLines: 5,
-                  minLines: 3,
-                  decoration: InputDecoration(
-                    labelText: 'Content',
-                    alignLabelWithHint: true,
-                    labelStyle: TextStyle(color: AppTheme.ts(parentContext), fontSize: 14),
-                    filled: true,
-                    fillColor: AppTheme.iconBg(parentContext),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.neonGreen, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                GestureDetector(
-                  onTap: () async {
-                    final title = titleController.text.trim();
-                    final content = contentController.text.trim();
-                    if (title.isEmpty && content.isEmpty) return;
-                    HapticFeedback.lightImpact();
-                    Navigator.pop(sheetContext);
-                    
-                    await Provider.of<MemoryViewModel>(parentContext, listen: false)
-                        .saveTextMemory(title, content);
-                        
-                    if (parentContext.mounted) {
-                      ScaffoldMessenger.of(parentContext).showSnackBar(
-                        const SnackBar(
-                          content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
-                          backgroundColor: Color(0xFF222225),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.neonGreen,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'Save Memory',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.black),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(height: MediaQuery.of(sheetContext).padding.bottom + 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ─── Link Input Sheet ────────────────────────────────────────────
-  void _showLinkInputSheet(BuildContext parentContext) {
-    final urlController = TextEditingController();
-    final noteController = TextEditingController();
-
-    showModalBottomSheet(
-      context: parentContext,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (BuildContext sheetContext) {
-        final dark = AppTheme.isDarkMode(parentContext);
-        return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              color: dark ? const Color(0xFF1A1A1F) : AppTheme.lightSurface,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border.all(color: AppTheme.border(parentContext)),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Text(
-                  'Add Link',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                    color: AppTheme.tp(parentContext),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: urlController,
-                  style: TextStyle(color: AppTheme.tp(parentContext), fontSize: 15),
-                  keyboardType: TextInputType.url,
-                  decoration: InputDecoration(
-                    labelText: 'URL',
-                    hintText: 'https://',
-                    hintStyle: TextStyle(color: AppTheme.tt(parentContext)),
-                    labelStyle: TextStyle(color: AppTheme.ts(parentContext), fontSize: 14),
-                    filled: true,
-                    fillColor: AppTheme.iconBg(parentContext),
-                    prefixIcon: Icon(Icons.link_rounded, color: AppTheme.tt(parentContext), size: 20),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.neonGreen, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: noteController,
-                  style: TextStyle(color: AppTheme.tp(parentContext), fontSize: 15),
-                  textCapitalization: TextCapitalization.sentences,
-                  maxLines: 3,
-                  minLines: 2,
-                  decoration: InputDecoration(
-                    labelText: 'Note (optional)',
-                    alignLabelWithHint: true,
-                    labelStyle: TextStyle(color: AppTheme.ts(parentContext), fontSize: 14),
-                    filled: true,
-                    fillColor: AppTheme.iconBg(parentContext),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.neonGreen, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                GestureDetector(
-                  onTap: () async {
-                    final url = urlController.text.trim();
-                    final note = noteController.text.trim();
-                    if (url.isEmpty) return;
-                    HapticFeedback.lightImpact();
-                    Navigator.pop(sheetContext);
-                    
-                    await Provider.of<MemoryViewModel>(parentContext, listen: false)
-                        .saveLinkMemory(url, note);
-                        
-                    if (parentContext.mounted) {
-                      ScaffoldMessenger.of(parentContext).showSnackBar(
-                        const SnackBar(
-                          content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
-                          backgroundColor: Color(0xFF222225),
-                          duration: Duration(seconds: 2),
-                        ),
-                      );
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: AppTheme.neonGreen,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Center(
-                      child: Text(
-                        'Save Link',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.black),
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(height: MediaQuery.of(sheetContext).padding.bottom + 8),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildBottomSheetAction(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    final dark = AppTheme.isDarkMode(context);
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: dark ? Colors.white.withOpacity(0.04) : Colors.black.withOpacity(0.04),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.border(context)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: AppTheme.neonGreen.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: AppTheme.neonGreen, size: 24),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, color: AppTheme.tp(context))),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: TextStyle(fontSize: 12, color: AppTheme.ts(context))),
-                ],
-              ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: AppTheme.tt(context), size: 22),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _pickImage(BuildContext parentContext, BuildContext sheetContext, ImageSource source) async {
-    Navigator.pop(sheetContext);
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: source);
-
-    if (image != null && parentContext.mounted) {
-      Navigator.push(
-        parentContext,
-        PageRouteBuilder(
-          transitionDuration: const Duration(milliseconds: 400),
-          reverseTransitionDuration: const Duration(milliseconds: 350),
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              ProcessingScreen(imageFile: File(image.path)),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            final offsetAnimation = Tween<Offset>(
-              begin: const Offset(0.0, 0.08),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
-            final fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOut),
-            );
-            return SlideTransition(
-              position: offsetAnimation,
-              child: FadeTransition(opacity: fadeAnimation, child: child),
-            );
-          },
-        ),
-      );
-    }
-  }
-
-  void _openAIChat(BuildContext context) {
-    HapticFeedback.mediumImpact();
-    Navigator.push(
-      context,
-      PageRouteBuilder(
-        transitionDuration: const Duration(milliseconds: 400),
-        reverseTransitionDuration: const Duration(milliseconds: 350),
-        pageBuilder: (context, animation, secondaryAnimation) =>
-            const AIChatScreen(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          final offsetAnimation = Tween<Offset>(
-            begin: const Offset(0.0, 0.08),
-            end: Offset.zero,
-          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
-          final fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-            CurvedAnimation(parent: animation, curve: Curves.easeOut),
-          );
-          return SlideTransition(
-            position: offsetAnimation,
-            child: FadeTransition(opacity: fadeAnimation, child: child),
-          );
-        },
-      ),
-    );
-  }
+  void _showAddBottomSheet(BuildContext parentContext) { MemoryActions.showAddBottomSheet(parentContext); }
 
   @override
   Widget build(BuildContext context) {
@@ -703,205 +148,9 @@ class HomeScreen extends StatelessWidget {
                     const SizedBox(height: 20),
 
                     // ═══════════════════════════════════════════
-                    //  2. HERO CARDS — Horizontally scrollable
+                    //  2. MEMORY SCORE CARD
                     // ═══════════════════════════════════════════
-                    SizedBox(
-                      height: 138,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        clipBehavior: Clip.none,
-                        children: [
-                          // ── Card 1: Saved Ideas ──
-                          Container(
-                            width: MediaQuery.of(context).size.width - 80,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(30),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0xFFE8FF66), // Brighter
-                                  AppTheme.neonGreen, // Brand base
-                                  Color(0xFFAADD00), // Slightly deeper
-                                ],
-                                stops: [0.0, 0.5, 1.0],
-                              ),
-                            ),
-                            child: Stack(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 12, right: 16),
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Row(
-                                      crossAxisAlignment: CrossAxisAlignment.center,
-                                      children: [
-                                        // Brain icon
-                                        Container(
-                                          width: 68,
-                                          height: 68,
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withOpacity(0.12),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Center(
-                                            child: Icon(
-                                              Icons.psychology_rounded,
-                                              color: Color(0xFF1A1A1A),
-                                              size: 34,
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 14),
-                                        // Number + subtitle
-                                        Column(
-                                          mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '${viewModel.items.isEmpty ? 12 : viewModel.items.length}',
-                                              style: const TextStyle(
-                                                fontSize: 48,
-                                                fontWeight: FontWeight.w800,
-                                                color: Color(0xFF1A1A1A),
-                                                height: 1.0,
-                                                letterSpacing: -1.5,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              'Saved ideas this week',
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                                color: const Color(0xFF1A1A1A).withOpacity(0.6),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                // Upgrade pill — top right
-                                Positioned(
-                                  top: 18,
-                                  right: 16,
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF2A2A30),
-                                          borderRadius: BorderRadius.circular(22),
-                                        ),
-                                        child: const Text(
-                                          'Upgrade',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w600,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(height: 6),
-                                      Padding(
-                                        padding: const EdgeInsets.only(right: 2),
-                                        child: Text(
-                                          'Unlock all Premium feature.',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w500,
-                                            color: const Color(0xFF1A1A1A).withOpacity(0.55),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          // ── Card 2: Announcements / Tips ──
-                          Container(
-                            width: MediaQuery.of(context).size.width - 80,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(30),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  AppTheme.neonGreen,
-                                  Color(0xFFAADD00),
-                                  Color(0xFF8AB800),
-                                ],
-                                stops: [0.0, 0.5, 1.0],
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.only(left: 12, right: 16),
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    // Megaphone icon
-                                    Container(
-                                      width: 68,
-                                      height: 68,
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.12),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.campaign_rounded,
-                                          color: Color(0xFF1A1A1A),
-                                          size: 34,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Text(
-                                            'AI Powered',
-                                            style: TextStyle(
-                                              fontSize: 24,
-                                              fontWeight: FontWeight.w800,
-                                              color: Color(0xFF1A1A1A),
-                                              height: 1.1,
-                                              letterSpacing: -0.5,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'Smart categorization and\ninstant memory search',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                              color: const Color(0xFF1A1A1A).withOpacity(0.6),
-                                              height: 1.3,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 20),
-                        ],
-                      ),
-                    ),
+                    MemoryScoreCard(items: viewModel.items),
 
                     const SizedBox(height: 18),
 
@@ -937,19 +186,22 @@ class HomeScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Container(
-                            margin: const EdgeInsets.only(right: 10),
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: AppTheme.iconBg(context),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Center(
-                              child: Icon(
-                                Icons.auto_awesome_rounded,
-                                color: dark ? Colors.white.withOpacity(0.45) : Colors.black.withOpacity(0.4),
-                                size: 20,
+                          GestureDetector(
+                            onTap: () => _openAIChat(context),
+                            child: Container(
+                              margin: const EdgeInsets.only(right: 10),
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: AppTheme.iconBg(context),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  Icons.auto_awesome_rounded,
+                                  color: dark ? Colors.white.withOpacity(0.45) : Colors.black.withOpacity(0.4),
+                                  size: 20,
+                                ),
                               ),
                             ),
                           ),
@@ -957,7 +209,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
 
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
 
                     // ═══════════════════════════════════════════
                     //  4. ACTION BUTTONS: Add Memory + Ask AI
@@ -1062,10 +314,10 @@ class HomeScreen extends StatelessWidget {
                       ],
                     ),
 
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 40),
 
                     // ═══════════════════════════════════════════
-                    //  5. RECENT MEMORIES
+                    //  6. RECENT MEMORIES
                     // ═══════════════════════════════════════════
                     Text(
                       'Recent Memories',
@@ -1101,6 +353,14 @@ class HomeScreen extends StatelessWidget {
                                 typeIcon: typeIcon,
                                 categoryColor: AppTheme.getCategoryColor(item.category),
                                 imageUrl: item.imageUrl,
+                                onEdit: () {
+                                  if (item.url != null) {
+                                    MemoryActions.showLinkInputSheet(context, existingItem: item);
+                                  } else {
+                                    MemoryActions.showTextInputSheet(context, existingItem: item);
+                                  }
+                                },
+                                onDelete: () => viewModel.deleteItem(item.id!),
                               ),
                             ),
                           );
@@ -1471,6 +731,8 @@ class HomeScreen extends StatelessWidget {
     required IconData typeIcon,
     required Color categoryColor,
     String? imageUrl,
+    VoidCallback? onEdit,
+    VoidCallback? onDelete,
   }) {
     final dark = AppTheme.isDarkMode(context);
     final bool hasImage = imageUrl != null && imageUrl.isNotEmpty;
@@ -1500,7 +762,45 @@ class HomeScreen extends StatelessWidget {
                           color: AppTheme.ts(context),
                         ),
                       ),
-                      if (!hasImage) Icon(Icons.more_horiz_rounded, color: AppTheme.tt(context), size: 18),
+                      Theme(
+                        data: Theme.of(context).copyWith(
+                          splashColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                        ),
+                        child: PopupMenuButton<String>(
+                          icon: Icon(Icons.more_horiz_rounded, color: AppTheme.tt(context), size: 18),
+                          color: dark ? const Color(0xFF1E1E22) : Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          padding: EdgeInsets.zero,
+                          elevation: 8,
+                          onSelected: (value) {
+                            if (value == 'edit' && onEdit != null) onEdit();
+                            if (value == 'delete' && onDelete != null) onDelete();
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: 'edit',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.edit_rounded, size: 18, color: AppTheme.tp(context)),
+                                  const SizedBox(width: 8),
+                                  Text('Edit', style: TextStyle(color: AppTheme.tp(context))),
+                                ],
+                              ),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.delete_rounded, size: 18, color: Colors.redAccent),
+                                  const SizedBox(width: 8),
+                                  const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                    ]
                  ),
                  const SizedBox(height: 10),
@@ -1565,17 +865,31 @@ class HomeScreen extends StatelessWidget {
               child: SizedBox(
                 width: 85,
                 height: 85,
-                child: imageUrl!.startsWith('http') 
-                  ? Image.network(
-                      imageUrl!,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => _buildBrokenImage(context),
-                    )
-                  : Image.file(
-                      File(imageUrl!),
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => _buildBrokenImage(context),
-                    ),
+                child: Builder(
+                  builder: (context) {
+                    String finalUrl = imageUrl!;
+                    if (finalUrl.startsWith('/uploads')) {
+                      finalUrl = '${ApiService.baseUrl}$finalUrl';
+                    }
+                    if (finalUrl.contains('localhost')) {
+                      finalUrl = finalUrl.replaceAll('localhost', '10.0.2.2');
+                    }
+                    
+                    if (finalUrl.startsWith('http')) {
+                      return Image.network(
+                        finalUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => _buildBrokenImage(context),
+                      );
+                    } else {
+                      return Image.file(
+                        File(finalUrl),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => _buildBrokenImage(context),
+                      );
+                    }
+                  },
+                ),
               ),
             ),
           ],
@@ -1696,6 +1010,32 @@ class HomeScreen extends StatelessWidget {
     } else {
       return DateFormat('MMM d, yyyy').format(dt);
     }
+  }
+
+    void _openAIChat(BuildContext context) {
+    HapticFeedback.mediumImpact();
+    Navigator.push(
+      context,
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 400),
+        reverseTransitionDuration: const Duration(milliseconds: 350),
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            const AIChatScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final offsetAnimation = Tween<Offset>(
+            begin: const Offset(0.0, 0.08),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutCubic));
+          final fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+            CurvedAnimation(parent: animation, curve: Curves.easeOut),
+          );
+          return SlideTransition(
+            position: offsetAnimation,
+            child: FadeTransition(opacity: fadeAnimation, child: child),
+          );
+        },
+      ),
+    );
   }
 
   IconData _catIcon(String category) {

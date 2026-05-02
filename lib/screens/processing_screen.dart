@@ -14,8 +14,9 @@ import '../widgets/background_wrapper.dart';
 class ProcessingScreen extends StatefulWidget {
   final File imageFile;
   final String? initialCategory;
+  final MemoryItem? existingItem;
 
-  const ProcessingScreen({super.key, required this.imageFile, this.initialCategory});
+  const ProcessingScreen({super.key, required this.imageFile, this.initialCategory, this.existingItem});
 
   @override
   State<ProcessingScreen> createState() => _ProcessingScreenState();
@@ -80,7 +81,15 @@ class _ProcessingScreenState extends State<ProcessingScreen>
       );
 
       if (mounted) {
-        await Provider.of<MemoryViewModel>(context, listen: false).saveItem(newItem);
+        if (widget.existingItem != null) {
+          final updatedItem = newItem.copyWith(
+            id: widget.existingItem!.id,
+            createdAt: widget.existingItem!.createdAt,
+          );
+          await Provider.of<MemoryViewModel>(context, listen: false).updateItem(widget.existingItem!.id!, updatedItem);
+        } else {
+          await Provider.of<MemoryViewModel>(context, listen: false).saveItem(newItem);
+        }
         HapticFeedback.heavyImpact();
 
         if (mounted) {
