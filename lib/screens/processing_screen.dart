@@ -13,8 +13,9 @@ import '../widgets/background_wrapper.dart';
 
 class ProcessingScreen extends StatefulWidget {
   final File imageFile;
+  final String? initialCategory;
 
-  const ProcessingScreen({super.key, required this.imageFile});
+  const ProcessingScreen({super.key, required this.imageFile, this.initialCategory});
 
   @override
   State<ProcessingScreen> createState() => _ProcessingScreenState();
@@ -26,7 +27,7 @@ class _ProcessingScreenState extends State<ProcessingScreen>
   bool _isProcessing = true;
   bool _isSaving = false;
   String _extractedText = '';
-  String _title = '';
+  final TextEditingController _titleController = TextEditingController();
   String _category = '';
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
@@ -53,8 +54,8 @@ class _ProcessingScreenState extends State<ProcessingScreen>
     if (mounted) {
       setState(() {
         _extractedText = text;
-        _title = title;
-        _category = category;
+        _titleController.text = title;
+        _category = widget.initialCategory ?? category;
         _isProcessing = false;
       });
       _fadeController.forward();
@@ -71,8 +72,8 @@ class _ProcessingScreenState extends State<ProcessingScreen>
       final savedImage = await widget.imageFile.copy('${appDir.path}/$fileName');
 
       final newItem = MemoryItem(
-        title: _title,
-        imagePath: savedImage.path,
+        title: _titleController.text.trim().isEmpty ? 'Image Memory' : _titleController.text.trim(),
+        imageUrl: savedImage.path,
         extractedText: _extractedText,
         category: _category,
         createdAt: DateTime.now(),
@@ -121,6 +122,7 @@ class _ProcessingScreenState extends State<ProcessingScreen>
   void dispose() {
     _fadeController.dispose();
     _ocrService.dispose();
+    _titleController.dispose();
     super.dispose();
   }
 
@@ -263,14 +265,25 @@ class _ProcessingScreenState extends State<ProcessingScreen>
             ),
             const SizedBox(height: 24),
 
-            // Title
-            Text(
-              _title,
+            // Title Input
+            TextField(
+              controller: _titleController,
               style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
                 color: AppTheme.textPrimary,
                 letterSpacing: -0.5,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Add a title (optional)',
+                hintStyle: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.textTertiary,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
               ),
             ),
             const SizedBox(height: 10),

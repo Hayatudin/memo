@@ -33,12 +33,17 @@ class OcrService {
 
   String extractCategory(String fullText) {
     String t = fullText.toLowerCase();
-    if (t.contains("meeting") || t.contains("agenda")) return "Work";
-    if (t.contains("recipe") || t.contains("ingredients")) return "Recipe";
-    if (t.contains("idea") || t.contains("think")) return "Idea";
-    if (t.contains("flight") || t.contains("hotel")) return "Travel";
-    if (t.contains("total") || t.contains("amount") || t.contains("receipt")) return "Receipt";
-    return "General";
+    if (t.contains("meeting") || t.contains("agenda") || t.contains("work")) return "Resources";
+    if (t.contains("recipe") || t.contains("ingredients") || t.contains("cook")) return "Ideas";
+    if (t.contains("idea") || t.contains("think") || t.contains("creative")) return "Ideas";
+    if (t.contains("flight") || t.contains("hotel") || t.contains("travel")) return "Resources";
+    if (t.contains("movie") || t.contains("game") || t.contains("play")) return "Entertainment";
+    if (t.contains("music") || t.contains("song") || t.contains("artist")) return "Music";
+    if (t.contains("tech") || t.contains("code") || t.contains("software")) return "Tech";
+    if (t.contains("book") || t.contains("read") || t.contains("author")) return "Books";
+    if (t.contains("total") || t.contains("amount") || t.contains("receipt") || t.contains("bill")) return "Resources";
+    
+    return "Resources"; // Fallback to Resources which is always there
   }
 
   void dispose() {

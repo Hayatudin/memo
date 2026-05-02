@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
 import '../theme/app_theme.dart';
 import '../viewmodels/chat_viewmodel.dart';
 import '../viewmodels/memory_viewmodel.dart';
 import '../models/chat_message.dart';
 import 'dart:ui';
+import 'package:timeago/timeago.dart' as timeago;
 
 class AIChatScreen extends StatefulWidget {
   const AIChatScreen({super.key});
@@ -24,6 +27,20 @@ class _AIChatScreenState extends State<AIChatScreen>
   late stt.SpeechToText _speechToText;
   bool _isListening = false;
   bool _hasText = false;
+  
+  File? _attachedImage;
+  final ImagePicker _picker = ImagePicker();
+
+  Future<void> _pickImage() async {
+    final pickedFile = await _picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      setState(() => _attachedImage = File(pickedFile.path));
+    }
+  }
+
+  void _removeAttachedImage() {
+    setState(() => _attachedImage = null);
+  }
 
   @override
   void initState() {
@@ -59,15 +76,19 @@ class _AIChatScreenState extends State<AIChatScreen>
 
   void _sendMessage() {
     final text = _textController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty && _attachedImage == null) return;
 
     HapticFeedback.lightImpact();
     _textController.clear();
+    final imagePath = _attachedImage?.path;
+    setState(() {
+      _attachedImage = null;
+    });
 
     final memoryItems =
         Provider.of<MemoryViewModel>(context, listen: false).items;
     Provider.of<ChatViewModel>(context, listen: false)
-        .sendMessage(text, memoryItems);
+        .sendMessage(text, memoryItems, imageUrl: imagePath);
 
     _scrollToBottom();
 
@@ -133,7 +154,9 @@ class _AIChatScreenState extends State<AIChatScreen>
                   },
                 ),
               ),
-              _buildInputArea(),
+              Consumer<ChatViewModel>(
+                builder: (context, chatVM, child) => _buildInputArea(chatVM),
+              ),
             ],
           ),
         ),
@@ -357,105 +380,165 @@ class _AIChatScreenState extends State<AIChatScreen>
     );
   }
 
-  Widget _buildInputArea() {
+  Widget _buildInputArea(ChatViewModel chatVM) {
     final dark = AppTheme.isDarkMode(context);
     return Container(
       padding: EdgeInsets.fromLTRB(
           20, 12, 20, MediaQuery.of(context).padding.bottom + 16),
       color: dark ? Colors.black : AppTheme.lightBg,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Text field pill
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: dark ? const Color(0xFF1C1C1E) : Colors.white,
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(color: AppTheme.border(context)),
+          // Image Preview Area
+          if (_attachedImage != null)
+            Stack(
+              children: [
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  height: 80,
+                  width: 80,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    image: DecorationImage(
+                      image: FileImage(_attachedImage!),
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: -8,
+                  right: -8,
+                  child: IconButton(
+                    icon: Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.close, color: Colors.white, size: 16),
+                    ),
+                    onPressed: _removeAttachedImage,
+                  ),
+                ),
+              ],
+            ),
+          Row(
+            children: [
+              // Text field pill
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: dark ? const Color(0xFF1C1C1E) : Colors.white,
+                    borderRadius: BorderRadius.circular(30),
+                    border: Border.all(color: AppTheme.border(context)),
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                  child: Row(
+                    children: [
+                      // Add (+) button
+                      GestureDetector(
+                        onTap: _pickImage,
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: dark ? const Color(0xFF333333) : Colors.black.withOpacity(0.06),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.add_photo_alternate_rounded,
+                            color: AppTheme.tp(context),
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      // Text input
+                      Expanded(
+                        child: TextField(
+                          controller: _textController,
+                          focusNode: _focusNode,
+                          style: TextStyle(
+                            color: AppTheme.tp(context),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w400,
+                          ),
+                          maxLines: 4,
+                          minLines: 1,
+                          textCapitalization: TextCapitalization.sentences,
+                          decoration: InputDecoration(
+                            hintText: 'Ask about your memories...',
+                            hintStyle: TextStyle(
+                              color: AppTheme.tt(context),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w400,
+                            ),
+                            border: InputBorder.none,
+                            isDense: true,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                          onSubmitted: (_) => _sendMessage(),
+                        ),
+                      ),
+                      // Send button - appears when typing or has image
+                      if (chatVM.isTyping)
+                        GestureDetector(
+                          onTap: chatVM.stopGeneration,
+                          child: Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.redAccent.withOpacity(0.15),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.stop_rounded,
+                              color: Colors.redAccent,
+                              size: 20,
+                            ),
+                          ),
+                        )
+                      else if (_hasText || _attachedImage != null)
+                        GestureDetector(
+                          onTap: _sendMessage,
+                          child: Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: AppTheme.neonGreen,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.arrow_upward_rounded,
+                              color: Colors.black,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-              child: Row(
-                children: [
-                  // Add (+) button
-                  Container(
-                    padding: const EdgeInsets.all(10),
+              const SizedBox(width: 12),
+              // Mic button (hide if typing)
+              if (!chatVM.isTyping)
+                GestureDetector(
+                  onTap: _toggleVoiceInput,
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: dark ? const Color(0xFF333333) : Colors.black.withOpacity(0.06),
+                      color: dark ? const Color(0xFF1C1C1E) : Colors.white,
                       shape: BoxShape.circle,
+                      border: Border.all(color: AppTheme.border(context)),
                     ),
                     child: Icon(
-                      Icons.add_rounded,
-                      color: AppTheme.tp(context),
+                      _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                      color: _isListening ? AppTheme.neonGreen : AppTheme.tp(context),
                       size: 24,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  // Text input
-                  Expanded(
-                    child: TextField(
-                      controller: _textController,
-                      focusNode: _focusNode,
-                      style: TextStyle(
-                        color: AppTheme.tp(context),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w400,
-                      ),
-                      maxLines: 4,
-                      minLines: 1,
-                      textCapitalization: TextCapitalization.sentences,
-                      decoration: InputDecoration(
-                        hintText: 'Ask about your memories...',
-                        hintStyle: TextStyle(
-                          color: AppTheme.tt(context),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w400,
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                      onSubmitted: (_) => _sendMessage(),
-                    ),
-                  ),
-                  // Send button - appears when typing
-                  if (_hasText)
-                    GestureDetector(
-                      onTap: _sendMessage,
-                      child: Container(
-                        margin: const EdgeInsets.only(left: 8),
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.neonGreen,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.arrow_upward_rounded,
-                          color: Colors.black,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          // Mic button
-          GestureDetector(
-            onTap: _toggleVoiceInput,
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: dark ? const Color(0xFF1C1C1E) : Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppTheme.border(context)),
-              ),
-              child: Icon(
-                _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                color: _isListening ? AppTheme.neonGreen : AppTheme.tp(context),
-                size: 24,
-              ),
-            ),
+                ),
+            ],
           ),
         ],
       ),
@@ -518,14 +601,23 @@ class _AIChatScreenState extends State<AIChatScreen>
             ),
             const SizedBox(height: 10),
             Expanded(
-              child: ListView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                children: [
-                  _buildHistoryItem('Summarize ideas', 'Today'),
-                  _buildHistoryItem('Links about coding', 'Yesterday'),
-                  _buildHistoryItem('Best business ideas', 'Previous 7 Days'),
-                ],
+              child: Consumer<ChatViewModel>(
+                builder: (context, chatVM, child) {
+                  if (chatVM.sessions.isEmpty) {
+                    return Center(
+                      child: Text('No previous chats', style: TextStyle(color: AppTheme.ts(context))),
+                    );
+                  }
+                  return ListView.builder(
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    itemCount: chatVM.sessions.length,
+                    itemBuilder: (context, index) {
+                      final session = chatVM.sessions[index];
+                      return _buildHistoryItem(session.title, timeago.format(session.updatedAt), session.id);
+                    },
+                  );
+                },
               ),
             ),
           ],
@@ -534,11 +626,12 @@ class _AIChatScreenState extends State<AIChatScreen>
     );
   }
 
-  Widget _buildHistoryItem(String title, String time) {
+  Widget _buildHistoryItem(String title, String time, String sessionId) {
     return ListTile(
       onTap: () {
         HapticFeedback.lightImpact();
         Navigator.pop(context);
+        Provider.of<ChatViewModel>(context, listen: false).loadSession(sessionId);
       },
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 0),
       leading: Icon(Icons.chat_bubble_outline_rounded, color: AppTheme.tt(context), size: 18),
@@ -627,14 +720,41 @@ class _MessageBubble extends StatelessWidget {
                   ]
                 : null,
           ),
-          child: SelectableText(
-            message.text,
-            style: TextStyle(
-              color: isUser ? Colors.black : AppTheme.tp(context),
-              fontSize: 14,
-              fontWeight: FontWeight.w400,
-              height: 1.5,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (message.imageUrl != null && message.imageUrl!.isNotEmpty) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: message.imageUrl!.startsWith('http')
+                      ? Image.network(
+                          message.imageUrl!,
+                          width: 200,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Icon(Icons.broken_image_rounded),
+                        )
+                      : Image.file(
+                          File(message.imageUrl!),
+                          width: 200,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Icon(Icons.broken_image_rounded),
+                        ),
+                ),
+                if (message.text.isNotEmpty) const SizedBox(height: 8),
+              ],
+              if (message.text.isNotEmpty)
+                SelectableText(
+                  message.text,
+                  style: TextStyle(
+                    color: isUser ? Colors.black : AppTheme.tp(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                    height: 1.5,
+                  ),
+                ),
+            ],
           ),
         ),
       ),

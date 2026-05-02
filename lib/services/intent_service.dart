@@ -48,7 +48,7 @@ class IntentService {
       
       final item = MemoryItem(
         title: title,
-        imagePath: '', // No image
+        imageUrl: '', // No image
         extractedText: previewText,
         category: file.type == SharedMediaType.url ? 'Link' : 'Note',
         createdAt: DateTime.now(),
