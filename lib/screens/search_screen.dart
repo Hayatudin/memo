@@ -208,7 +208,7 @@ class _SearchScreenState extends State<SearchScreen> {
                       }
 
                       final item = results[index - 1];
-                      final isImageValid = item.imagePath.isNotEmpty && File(item.imagePath).existsSync();
+                      final isImageValid = item.imageUrl != null && item.imageUrl!.isNotEmpty;
 
                       return FadeInItem(
                         index: index - 1,
@@ -226,17 +226,26 @@ class _SearchScreenState extends State<SearchScreen> {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(14),
                                     color: isImageValid ? null : AppTheme.neonGreen.withOpacity(0.08),
-                                    image: isImageValid
-                                        ? DecorationImage(
-                                            image: FileImage(File(item.imagePath)),
-                                            fit: BoxFit.cover,
-                                          )
-                                        : null,
                                   ),
-                                  child: !isImageValid
-                                      ? Icon(Icons.text_snippet_rounded,
-                                          color: AppTheme.neonGreen.withOpacity(0.4), size: 24)
-                                      : null,
+                                  child: isImageValid
+                                      ? ClipRRect(
+                                          borderRadius: BorderRadius.circular(14),
+                                          child: item.imageUrl!.startsWith('http')
+                                              ? Image.network(
+                                                  item.imageUrl!,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (context, error, stackTrace) => Icon(Icons.broken_image_rounded,
+                                                      color: AppTheme.neonGreen.withOpacity(0.4), size: 24),
+                                                )
+                                              : Image.file(
+                                                  File(item.imageUrl!),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (context, error, stackTrace) => Icon(Icons.broken_image_rounded,
+                                                      color: AppTheme.neonGreen.withOpacity(0.4), size: 24),
+                                                ),
+                                        )
+                                      : Icon(Icons.text_snippet_rounded,
+                                          color: AppTheme.neonGreen.withOpacity(0.4), size: 24),
                                 ),
                                 Expanded(
                                   child: Column(
@@ -279,7 +288,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                           ),
                                           const Spacer(),
                                           Text(
-                                            DateFormat('MMM d, yyyy').format(item.createdAt),
+                                            _timeAgo(item.createdAt),
                                             style: TextStyle(
                                               fontSize: 11,
                                               color: Colors.white.withOpacity(0.25),
@@ -441,5 +450,23 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       ),
     );
+  }
+
+  String _timeAgo(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final aDate = DateTime(dt.year, dt.month, dt.day);
+    
+    final diffDays = today.difference(aDate).inDays;
+    
+    if (diffDays == 0) {
+      return 'Today';
+    } else if (diffDays == 1) {
+      return 'Yesterday';
+    } else if (diffDays < 7) {
+      return '$diffDays days ago';
+    } else {
+      return DateFormat('MMM d, yyyy').format(dt);
+    }
   }
 }

@@ -33,6 +33,7 @@ class DatabaseService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT,
         imagePath TEXT,
+        url TEXT,
         extractedText TEXT,
         category TEXT,
         createdAt TEXT

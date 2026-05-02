@@ -101,7 +101,7 @@ class ProfileScreen extends StatelessWidget {
                         Container(height: 36, width: 1, color: AppTheme.border(context)),
                         _buildStatItem(
                           context,
-                          '${viewModel.items.where((e) => e.imagePath.isNotEmpty).length}',
+                          '${viewModel.items.where((e) => e.imageUrl != null && e.imageUrl!.isNotEmpty).length}',
                           'Images',
                         ),
                       ],

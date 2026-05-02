@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_theme.dart';
+import 'package:provider/provider.dart';
+import '../models/memory_item.dart';
+import '../viewmodels/memory_viewmodel.dart';
+import 'package:intl/intl.dart';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
+import 'processing_screen.dart';
 
 class CategoryDetailScreen extends StatefulWidget {
   final String categoryName;
@@ -19,48 +26,65 @@ class CategoryDetailScreen extends StatefulWidget {
 }
 
 class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
+  // Search functionality variables
   bool _isSearching = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  
+  // Type filter: 'All', 'Text', 'Link', 'Image'
+  String _selectedTypeFilter = 'All';
 
-  // Mutable items list
-  late final List<_SampleItem> _items;
+  void _showImagePickerOptions(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) => Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: AppTheme.isDarkMode(context) ? const Color(0xFF1C1C1E) : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Add Image', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+            const SizedBox(height: 24),
+            _buildSheetAction(
+              icon: Icons.photo_library_rounded,
+              title: 'Gallery',
+              subtitle: 'Choose from your photos',
+              onTap: () => _pickImage(context, sheetCtx, ImageSource.gallery),
+            ),
+            const SizedBox(height: 12),
+            _buildSheetAction(
+              icon: Icons.camera_alt_rounded,
+              title: 'Camera',
+              subtitle: 'Take a new photo',
+              onTap: () => _pickImage(context, sheetCtx, ImageSource.camera),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
 
-  @override
-  void initState() {
-    super.initState();
-    _items = [
-      _SampleItem(
-        'Meeting Notes',
-        'Discussion about Q2 roadmap and sprint planning for the upcoming release.',
-        'Today, 2:30 PM',
-        'text',
-      ),
-      _SampleItem(
-        'Project Ideas',
-        'AI-powered memory assistant app with voice input and smart categorization.',
-        'Yesterday',
-        'text',
-      ),
-      _SampleItem(
-        'Research Links',
-        'Flutter custom paint techniques and advanced animation patterns.',
-        '2 days ago',
-        'link',
-      ),
-      _SampleItem(
-        'Quick Note',
-        'Remember to check the design system color tokens before the review.',
-        '3 days ago',
-        'text',
-      ),
-      _SampleItem(
-        'Bookmark',
-        'Interesting article about neural networks and their applications in mobile apps.',
-        'Last week',
-        'link',
-      ),
-    ];
+  Future<void> _pickImage(BuildContext parentContext, BuildContext sheetContext, ImageSource source) async {
+    Navigator.pop(sheetContext);
+    final ImagePicker picker = ImagePicker();
+    final XFile? image = await picker.pickImage(source: source);
+
+    if (image != null && parentContext.mounted) {
+      Navigator.push(
+        parentContext,
+        MaterialPageRoute(
+          builder: (context) => ProcessingScreen(
+            imageFile: File(image.path),
+            initialCategory: widget.categoryName,
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -69,12 +93,25 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     super.dispose();
   }
 
-  List<_SampleItem> get _filteredItems {
-    if (_searchQuery.isEmpty) return _items;
+  List<MemoryItem> _getFilteredItems(List<MemoryItem> allItems) {
+    // 1. Filter by Type
+    var filtered = allItems;
+    if (_selectedTypeFilter != 'All') {
+      filtered = filtered.where((item) {
+        if (_selectedTypeFilter == 'Link') return item.url != null;
+        if (_selectedTypeFilter == 'Image') return item.imageUrl != null;
+        if (_selectedTypeFilter == 'Text') return item.url == null && item.imageUrl == null;
+        return true;
+      }).toList();
+    }
+    
+    // 2. Filter by Search Query
+    if (_searchQuery.isEmpty) return filtered;
     final q = _searchQuery.toLowerCase();
-    return _items.where((item) {
+    return filtered.where((item) {
       return item.title.toLowerCase().contains(q) ||
-          item.description.toLowerCase().contains(q);
+          item.extractedText.toLowerCase().contains(q) ||
+          (item.url?.toLowerCase().contains(q) ?? false);
     }).toList();
   }
 
@@ -91,13 +128,16 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = _filteredItems;
-
     final dark = AppTheme.isDarkMode(context);
     return Scaffold(
       backgroundColor: dark ? Colors.black : AppTheme.lightBg,
-      body: CustomScrollView(
-        physics: const BouncingScrollPhysics(
+      body: Consumer<MemoryViewModel>(
+        builder: (context, viewModel, child) {
+          final allItems = viewModel.items.where((i) => i.category == widget.categoryName).toList();
+          final items = _getFilteredItems(allItems);
+
+          return CustomScrollView(
+            physics: const BouncingScrollPhysics(
             parent: AlwaysScrollableScrollPhysics()),
         slivers: [
           // ═══ APP BAR ═══
@@ -236,19 +276,32 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
               ),
             ),
 
-          // ═══ ITEM COUNT ═══
+          // ═══ ITEM COUNT & FILTERS ═══
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: Text(
-                _isSearching && _searchQuery.isNotEmpty
-                    ? '${items.length} result${items.length != 1 ? 's' : ''} found'
-                    : '${items.length} Items',
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.ts(context),
-                ),
+              child: Row(
+                children: [
+                  Text(
+                    _isSearching && _searchQuery.isNotEmpty
+                        ? '${items.length} result${items.length != 1 ? 's' : ''}'
+                        : '${items.length} Items',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppTheme.ts(context),
+                    ),
+                  ),
+                  const Spacer(),
+                  // Filter Pills
+                  _buildTypeFilter(context, 'All'),
+                  const SizedBox(width: 8),
+                  _buildTypeFilter(context, 'Text'),
+                  const SizedBox(width: 8),
+                  _buildTypeFilter(context, 'Link'),
+                  const SizedBox(width: 8),
+                  _buildTypeFilter(context, 'Image'),
+                ],
               ),
             ),
           ),
@@ -299,7 +352,9 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
 
           const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
-      ),
+      );
+     },
+    ),
 
       // ═══ FAB ═══
       floatingActionButton: GestureDetector(
@@ -397,12 +452,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 subtitle: 'Save an image memory',
                 onTap: () {
                   Navigator.pop(sheetCtx);
-                  _addItem(_SampleItem(
-                    'New Image',
-                    'Image added to ${widget.categoryName}',
-                    'Just now',
-                    'image',
-                  ));
+                  _showImagePickerOptions(context);
                 },
               ),
               const SizedBox(height: 24),
@@ -487,17 +537,24 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 _buildTextField(contentC, 'Content',
                     maxLines: 5, minLines: 3),
                 const SizedBox(height: 24),
-                _buildSaveButton('Save Memory', () {
+                _buildSaveButton('Save Memory', () async {
                   final title = titleC.text.trim();
                   final content = contentC.text.trim();
                   if (title.isEmpty && content.isEmpty) return;
-                  _addItem(_SampleItem(
-                    title.isNotEmpty ? title : 'Untitled',
-                    content,
-                    'Just now',
-                    'text',
-                  ));
                   Navigator.pop(sheetCtx);
+                  
+                  await Provider.of<MemoryViewModel>(context, listen: false)
+                      .saveTextMemory(title, content, category: widget.categoryName);
+                      
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
+                        backgroundColor: Color(0xFF222225),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
                 }),
                 SizedBox(
                     height: MediaQuery.of(sheetCtx).padding.bottom + 8),
@@ -588,16 +645,23 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 _buildTextField(noteC, 'Note (optional)',
                     maxLines: 3, minLines: 2),
                 const SizedBox(height: 24),
-                _buildSaveButton('Save Link', () {
+                _buildSaveButton('Save Link', () async {
                   final url = urlC.text.trim();
                   if (url.isEmpty) return;
-                  _addItem(_SampleItem(
-                    url,
-                    noteC.text.trim(),
-                    'Just now',
-                    'link',
-                  ));
                   Navigator.pop(sheetCtx);
+                  
+                  await Provider.of<MemoryViewModel>(context, listen: false)
+                      .saveLinkMemory(url, noteC.text.trim(), category: widget.categoryName);
+                      
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
+                        backgroundColor: Color(0xFF222225),
+                        duration: Duration(seconds: 2),
+                      ),
+                    );
+                  }
                 }),
                 SizedBox(
                     height: MediaQuery.of(sheetCtx).padding.bottom + 8),
@@ -610,12 +674,6 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
   }
 
   // ─── Helpers ─────────────────────────────────────────────────────
-  void _addItem(_SampleItem item) {
-    HapticFeedback.lightImpact();
-    setState(() {
-      _items.insert(0, item);
-    });
-  }
 
   Widget _buildTextField(TextEditingController ctrl, String label,
       {int maxLines = 1, int minLines = 1}) {
@@ -723,8 +781,62 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
     );
   }
 
-  Widget _buildItemCard(_SampleItem item, int index) {
+  String _timeAgo(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final aDate = DateTime(dt.year, dt.month, dt.day);
+    
+    final diffDays = today.difference(aDate).inDays;
+    
+    if (diffDays == 0) {
+      return 'Today';
+    } else if (diffDays == 1) {
+      return 'Yesterday';
+    } else if (diffDays < 7) {
+      return '$diffDays days ago';
+    } else {
+      return DateFormat('MMM d, yyyy').format(dt);
+    }
+  }
+
+  Widget _buildTypeFilter(BuildContext context, String type) {
+    final isSelected = _selectedTypeFilter == type;
     final dark = AppTheme.isDarkMode(context);
+    
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.lightImpact();
+        setState(() {
+          _selectedTypeFilter = type;
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeInOut,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected ? widget.categoryColor : (dark ? const Color(0xFF1C1C1E) : Colors.black.withOpacity(0.05)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          type,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.black : AppTheme.tp(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildItemCard(MemoryItem item, int index) {
+    final dark = AppTheme.isDarkMode(context);
+    final String typeStr = item.url != null ? 'link' : (item.imageUrl != null ? 'image' : 'text');
+    final String displaySubtitle = typeStr == 'link'
+        ? (item.extractedText.isNotEmpty ? item.extractedText : (item.title != item.url ? item.title : ''))
+        : (item.extractedText.isNotEmpty ? item.extractedText : (item.url ?? ''));
+    final String displayTime = _timeAgo(item.createdAt);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: Duration(milliseconds: 350 + (index * 60)),
@@ -747,101 +859,149 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
           border: Border.all(color: AppTheme.border(context)),
           boxShadow: dark ? null : [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6, offset: const Offset(0, 3))],
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Title row
-            Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: widget.categoryColor.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Title row
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: widget.categoryColor.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          _typeIcon(typeStr),
+                          color: widget.categoryColor,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: typeStr == 'link' ? () {
+                            Clipboard.setData(ClipboardData(text: item.url!));
+                            HapticFeedback.lightImpact();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Link copied to clipboard', style: TextStyle(color: Colors.white)),
+                                backgroundColor: Color(0xFF222225),
+                                duration: Duration(seconds: 1),
+                              ),
+                            );
+                          } : null,
+                          child: Text(
+                            typeStr == 'link' ? item.url! : item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: typeStr == 'link' ? Colors.white : AppTheme.tp(context),
+                              letterSpacing: -0.2,
+                              decoration: typeStr == 'link' ? TextDecoration.underline : TextDecoration.none,
+                              decorationColor: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Icon(
-                    _typeIcon(item.type),
-                    color: widget.categoryColor,
-                    size: 18,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    item.title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.tp(context),
-                      letterSpacing: -0.2,
+                  if (displaySubtitle.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      displaySubtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.ts(context),
+                        height: 1.4,
+                      ),
                     ),
+                  ],
+                  const SizedBox(height: 14),
+                  // Time + type badge
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.iconBg(context),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(_typeIcon(typeStr), color: AppTheme.tt(context), size: 14),
+                            const SizedBox(width: 4),
+                            Text(
+                              typeStr[0].toUpperCase() + typeStr.substring(1),
+                              style: TextStyle(fontSize: 11, color: AppTheme.ts(context), fontWeight: FontWeight.w500)
+                            )
+                          ]
+                        )
+                      ),
+                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppTheme.iconBg(context),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.access_time_rounded, color: AppTheme.tt(context), size: 14),
+                            const SizedBox(width: 4),
+                            Text(
+                              displayTime,
+                              style: TextStyle(fontSize: 11, color: AppTheme.ts(context), fontWeight: FontWeight.w500)
+                            )
+                          ]
+                        )
+                      ),
+                    ],
                   ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: Colors.white.withOpacity(0.2),
-                  size: 22,
-                ),
-              ],
+                ],
+              ),
             ),
-            if (item.description.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                item.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppTheme.ts(context),
-                  height: 1.4,
+            if (item.imageUrl != null && item.imageUrl!.isNotEmpty) ...[
+              const SizedBox(width: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 80,
+                  height: 80,
+                  child: item.imageUrl!.startsWith('http')
+                    ? Image.network(
+                        item.imageUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: AppTheme.iconBg(context),
+                          child: Icon(Icons.broken_image_rounded, color: AppTheme.ts(context), size: 20),
+                        ),
+                      )
+                    : Image.file(
+                        File(item.imageUrl!),
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => Container(
+                          color: AppTheme.iconBg(context),
+                          child: Icon(Icons.broken_image_rounded, color: AppTheme.ts(context), size: 20),
+                        ),
+                      ),
                 ),
               ),
             ],
-            const SizedBox(height: 10),
-            // Time + type badge
-            Row(
-              children: [
-                Text(
-                  item.time,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withOpacity(0.25),
-                  ),
-                ),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    item.type.toUpperCase(),
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white.withOpacity(0.3),
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
       ),
     );
   }
-}
-
-class _SampleItem {
-  final String title;
-  final String description;
-  final String time;
-  final String type; // 'text', 'link', 'image'
-
-  _SampleItem(this.title, this.description, this.time, this.type);
 }

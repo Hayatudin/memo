@@ -1,7 +1,8 @@
 class MemoryItem {
-  final int? id;
+  final String? id;
   final String title;
-  final String imagePath;
+  final String? imageUrl;
+  final String? url;
   final String extractedText;
   final String category;
   final DateTime createdAt;
@@ -9,7 +10,8 @@ class MemoryItem {
   MemoryItem({
     this.id,
     required this.title,
-    required this.imagePath,
+    this.imageUrl,
+    this.url,
     required this.extractedText,
     required this.category,
     required this.createdAt,
@@ -19,7 +21,8 @@ class MemoryItem {
     return {
       'id': id,
       'title': title,
-      'imagePath': imagePath,
+      'imageUrl': imageUrl,
+      'url': url,
       'extractedText': extractedText,
       'category': category,
       'createdAt': createdAt.toIso8601String(),
@@ -30,7 +33,8 @@ class MemoryItem {
     return MemoryItem(
       id: map['id'],
       title: map['title'],
-      imagePath: map['imagePath'],
+      imageUrl: map['imageUrl'],
+      url: map['url'],
       extractedText: map['extractedText'],
       category: map['category'],
       createdAt: DateTime.parse(map['createdAt']),

@@ -291,13 +291,25 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     final title = titleController.text.trim();
                     final content = contentController.text.trim();
                     if (title.isEmpty && content.isEmpty) return;
                     HapticFeedback.lightImpact();
-                    // TODO: Save text memory via ViewModel
                     Navigator.pop(sheetContext);
+                    
+                    await Provider.of<MemoryViewModel>(parentContext, listen: false)
+                        .saveTextMemory(title, content);
+                        
+                    if (parentContext.mounted) {
+                      ScaffoldMessenger.of(parentContext).showSnackBar(
+                        const SnackBar(
+                          content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
+                          backgroundColor: Color(0xFF222225),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    }
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -416,12 +428,25 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 GestureDetector(
-                  onTap: () {
+                  onTap: () async {
                     final url = urlController.text.trim();
+                    final note = noteController.text.trim();
                     if (url.isEmpty) return;
                     HapticFeedback.lightImpact();
-                    // TODO: Save link memory via ViewModel
                     Navigator.pop(sheetContext);
+                    
+                    await Provider.of<MemoryViewModel>(parentContext, listen: false)
+                        .saveLinkMemory(url, note);
+                        
+                    if (parentContext.mounted) {
+                      ScaffoldMessenger.of(parentContext).showSnackBar(
+                        const SnackBar(
+                          content: Text('Memory saved successfully', style: TextStyle(color: Colors.white)),
+                          backgroundColor: Color(0xFF222225),
+                          duration: Duration(seconds: 2),
+                        ),
+                      );
+                    }
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
@@ -1053,44 +1078,18 @@ class HomeScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
 
-                    // ── Sample Memory Cards (always visible for UI) ──
-
-                    // 1. TikTok Screen
-                    FadeInItem(
-                      index: 0,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _buildSampleCard1(context),
-                      ),
-                    ),
-
-                    // 2. Online Chess
-                    FadeInItem(
-                      index: 1,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _buildSampleCard2(context),
-                      ),
-                    ),
-
-                    // 3. Marketing Strategy
-                    FadeInItem(
-                      index: 2,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _buildSampleCard3(context),
-                      ),
-                    ),
-
-                    // Real memories after samples
+                    // Real memories
                     if (!viewModel.isLoading)
                       ...List.generate(
                         viewModel.items.length > 3 ? 3 : viewModel.items.length,
                         (index) {
                           final item = viewModel.items[index];
-                          final isImageValid = item.imagePath.isNotEmpty && File(item.imagePath).existsSync();
+                          final isImageValid = item.imageUrl != null && item.imageUrl!.isNotEmpty;
+                          final typeStr = item.url != null ? 'Link' : (item.imageUrl != null ? 'Image' : 'Text');
+                          final typeIcon = item.url != null ? Icons.link_rounded : (item.imageUrl != null ? Icons.image_rounded : Icons.text_snippet_rounded);
+                          
                           return FadeInItem(
-                            index: index + 3,
+                            index: index,
                             child: Padding(
                               padding: const EdgeInsets.only(bottom: 10),
                               child: _buildMemoryCard(
@@ -1098,8 +1097,10 @@ class HomeScreen extends StatelessWidget {
                                 title: item.title,
                                 category: item.category,
                                 timeAgo: _timeAgo(item.createdAt),
-                                imagePath: isImageValid ? item.imagePath : null,
+                                typeStr: typeStr,
+                                typeIcon: typeIcon,
                                 categoryColor: AppTheme.getCategoryColor(item.category),
+                                imageUrl: item.imageUrl,
                               ),
                             ),
                           );
@@ -1466,10 +1467,13 @@ class HomeScreen extends StatelessWidget {
     required String title,
     required String category,
     required String timeAgo,
-    String? imagePath,
+    required String typeStr,
+    required IconData typeIcon,
     required Color categoryColor,
+    String? imageUrl,
   }) {
     final dark = AppTheme.isDarkMode(context);
+    final bool hasImage = imageUrl != null && imageUrl.isNotEmpty;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -1478,111 +1482,112 @@ class HomeScreen extends StatelessWidget {
         border: Border.all(color: AppTheme.border(context)),
         boxShadow: dark ? null : [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 4))],
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-           Row(
-             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-             children: [
-                Text(
-                  category,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w400,
-                    color: AppTheme.ts(context),
-                  ),
-                ),
-                Icon(Icons.more_horiz_rounded, color: AppTheme.tt(context), size: 18),
-             ]
-           ),
-           const SizedBox(height: 10),
-           Text(
-             title,
-             style: TextStyle(
-               fontSize: 16,
-               fontWeight: FontWeight.w700,
-               color: AppTheme.tp(context),
-               letterSpacing: -0.2,
-             ),
-           ),
-           const SizedBox(height: 16),
-           Row(
-             children: [
-               Container(
-                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                 decoration: BoxDecoration(
-                   color: AppTheme.iconBg(context),
-                   borderRadius: BorderRadius.circular(12),
-                 ),
-                 child: Row(
-                   mainAxisSize: MainAxisSize.min,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                 Row(
+                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                    children: [
-                     Icon(Icons.link_rounded, color: AppTheme.tt(context), size: 14),
-                     const SizedBox(width: 4),
-                     Text(
-                        '1 Link',
-                        style: TextStyle(fontSize: 11, color: AppTheme.ts(context), fontWeight: FontWeight.w500)
-                     )
+                      Text(
+                        category,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
+                          color: AppTheme.ts(context),
+                        ),
+                      ),
+                      if (!hasImage) Icon(Icons.more_horiz_rounded, color: AppTheme.tt(context), size: 18),
+                   ]
+                 ),
+                 const SizedBox(height: 10),
+                 Text(
+                   title,
+                   style: TextStyle(
+                     fontSize: 16,
+                     fontWeight: FontWeight.w700,
+                     color: AppTheme.tp(context),
+                     letterSpacing: -0.2,
+                   ),
+                 ),
+                 const SizedBox(height: 16),
+                 Row(
+                   children: [
+                     Container(
+                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                       decoration: BoxDecoration(
+                         color: AppTheme.iconBg(context),
+                         borderRadius: BorderRadius.circular(12),
+                       ),
+                       child: Row(
+                         mainAxisSize: MainAxisSize.min,
+                         children: [
+                           Icon(typeIcon, color: AppTheme.tt(context), size: 14),
+                           const SizedBox(width: 4),
+                           Text(
+                              typeStr,
+                              style: TextStyle(fontSize: 11, color: AppTheme.ts(context), fontWeight: FontWeight.w500)
+                           )
+                         ]
+                       )
+                     ),
+                     const SizedBox(width: 10),
+                     Container(
+                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                       decoration: BoxDecoration(
+                         color: AppTheme.iconBg(context),
+                         borderRadius: BorderRadius.circular(12),
+                       ),
+                       child: Row(
+                         mainAxisSize: MainAxisSize.min,
+                         children: [
+                           Icon(Icons.access_time_rounded, color: AppTheme.tt(context), size: 14),
+                           const SizedBox(width: 4),
+                           Text(
+                              timeAgo,
+                              style: TextStyle(fontSize: 11, color: AppTheme.ts(context), fontWeight: FontWeight.w500)
+                           )
+                         ]
+                       )
+                     ),
                    ]
                  )
-               ),
-               const SizedBox(width: 10),
-               Container(
-                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                 decoration: BoxDecoration(
-                   color: AppTheme.iconBg(context),
-                   borderRadius: BorderRadius.circular(12),
-                 ),
-                 child: Row(
-                   mainAxisSize: MainAxisSize.min,
-                   children: [
-                     Icon(Icons.access_time_rounded, color: AppTheme.tt(context), size: 14),
-                     const SizedBox(width: 4),
-                     Text(
-                        timeAgo,
-                        style: TextStyle(fontSize: 11, color: AppTheme.ts(context), fontWeight: FontWeight.w500)
-                     )
-                   ]
-                 )
-               ),
-             ]
-           )
-        ]
+              ]
+            ),
+          ),
+          if (hasImage) ...[
+            const SizedBox(width: 16),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 85,
+                height: 85,
+                child: imageUrl!.startsWith('http') 
+                  ? Image.network(
+                      imageUrl!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => _buildBrokenImage(context),
+                    )
+                  : Image.file(
+                      File(imageUrl!),
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => _buildBrokenImage(context),
+                    ),
+              ),
+            ),
+          ],
+        ],
       )
     );
   }
 
-  // ───────────────────────────────────────────────────────────────
-  //  SAMPLE CARDS
-  // ───────────────────────────────────────────────────────────────
-
-  Widget _buildSampleCard1(BuildContext context) {
-    return _buildMemoryCard(
-      context,
-      title: 'TikTok Screen',
-      category: 'Entertainment',
-      timeAgo: 'Today',
-      categoryColor: const Color(0xFF5B9BF6),
-    );
-  }
-
-  Widget _buildSampleCard2(BuildContext context) {
-    return _buildMemoryCard(
-      context,
-      title: 'Online Chess playing website',
-      category: 'Gaming',
-      timeAgo: '1 day ago',
-      categoryColor: const Color(0xFF9E86FF),
-    );
-  }
-
-  Widget _buildSampleCard3(BuildContext context) {
-    return _buildMemoryCard(
-      context,
-      title: 'Marketing Strategy',
-      category: 'Work',
-      timeAgo: '2 days ago',
-      categoryColor: const Color(0xFFFFAA44),
+  Widget _buildBrokenImage(BuildContext context) {
+    return Container(
+      color: AppTheme.iconBg(context),
+      child: Icon(Icons.broken_image_rounded, color: AppTheme.ts(context), size: 20),
     );
   }
 
@@ -1676,12 +1681,21 @@ class HomeScreen extends StatelessWidget {
 
   // ─── Helpers ────────────────────────────────────────────────────
   String _timeAgo(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    if (diff.inDays < 7) return '${diff.inDays}d ago';
-    return DateFormat('MMM d').format(dt);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final aDate = DateTime(dt.year, dt.month, dt.day);
+    
+    final diffDays = today.difference(aDate).inDays;
+    
+    if (diffDays == 0) {
+      return 'Today';
+    } else if (diffDays == 1) {
+      return 'Yesterday';
+    } else if (diffDays < 7) {
+      return '$diffDays days ago';
+    } else {
+      return DateFormat('MMM d, yyyy').format(dt);
+    }
   }
 
   IconData _catIcon(String category) {
